@@ -4,6 +4,7 @@
 import frappe
 from frappe.utils import now
 from frappe.utils.pdf import get_pdf
+from frappe.desk.query_report import get_report_doc
 from datetime import datetime
 
 def execute(filters=None):
@@ -34,19 +35,20 @@ def get_columns():
 	return columns
 
 def get_data(filters):
+	filters = frappe._dict(filters or {})
 	conditions = ""
 	if filters.get("item"):
-		conditions += " AND `tabCertificate of Analysis`.`item` = '{0}'".format(filters.get("item"))
+		conditions += " AND `tabCertificate of Analysis`.`item` = %(item)s"
 	if filters.get("parameter"):
-		conditions += " AND `tabCertificate of Analysis Result`.`parameter` = '{0}'".format(filters.get("parameter"))
+		conditions += " AND `tabCertificate of Analysis Result`.`parameter` = %(parameter)s"
 	if filters.get("batch_tt"):
-		conditions += " AND `tabCertificate of Analysis`.`batch_tt` = '{0}'".format(filters.get("batch_tt"))
+		conditions += " AND `tabCertificate of Analysis`.`batch_tt` = %(batch_tt)s"
 	if filters.get("item_group"):
-		conditions += " AND `tabCertificate of Analysis`.`item_group` = '{0}'".format(filters.get("item_group"))
+		conditions += " AND `tabCertificate of Analysis`.`item_group` = %(item_group)s"
 	if filters.get("test_type"):
-		conditions += " AND `tabCertificate of Analysis Result`.`test_type` = '{0}'".format(filters.get("test_type"))
+		conditions += " AND `tabCertificate of Analysis Result`.`test_type` = %(test_type)s"
 	if filters.get("subcategory"):
-		conditions += " AND `tabMeasurement Parameter`.`subcategory_name` = '{0}'".format(filters.get("subcategory"))
+		conditions += " AND `tabMeasurement Parameter`.`subcategory_name` = %(subcategory)s"
 
 	query = """
 		SELECT 
@@ -80,11 +82,14 @@ def get_data(filters):
 				`tabCertificate of Analysis Result`.`parameter` ASC
 	""".format(conditions=conditions)
 
-	data = frappe.db.sql(query, as_dict=True)
+	data = frappe.db.sql(query, filters, as_dict=True)
 	return data
 
 @frappe.whitelist()
 def download_pdf(item, parameter, batch, item_group, test_type, subcategory, supplier_batch_number=None):
+    # same access check as running the report from the desk (raises PermissionError)
+    get_report_doc("Analysedatenbank")
+
     filters = {'item': item, 'parameter': parameter, 'batch_tt': batch, 'item_group': item_group, 'test_type': test_type, 'subcategory': subcategory}
     options = {'supplier_batch_number': supplier_batch_number, **filters}
 

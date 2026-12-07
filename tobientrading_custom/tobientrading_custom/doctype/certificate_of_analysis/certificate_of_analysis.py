@@ -12,6 +12,10 @@ class CertificateofAnalysis(Document):
 
 @frappe.whitelist()
 def get_results(coa):
+    frappe.has_permission("Certificate of Analysis", "read", throw=True)
+    if frappe.db.exists("Certificate of Analysis", coa):
+        frappe.has_permission("Certificate of Analysis", "read", doc=coa, throw=True)
+
     query = """
         SELECT `coar`.`test_type`,
                `mp`.`subcategory_name`,
@@ -24,11 +28,11 @@ def get_results(coa):
                `coar`.`name`
         FROM `tabCertificate of Analysis Result` AS `coar`
         LEFT JOIN `tabMeasurement Parameter` AS `mp` ON `coar`.`parameter` = `mp`.`name`
-        WHERE `coar`.`coa` = '{coa}'
+        WHERE `coar`.`coa` = %(coa)s
         ORDER BY `coar`.`test_type`, `mp`.`subcategory_name`, `coar`.`parameter` ASC
-    """.format(coa=coa)
+    """
 
-    results = frappe.db.sql(query, as_dict=True)
+    results = frappe.db.sql(query, {"coa": coa}, as_dict=True)
     results_html = frappe.render_template("tobientrading_custom/templates/includes/coa_results.html", {"results": results})
     return results_html
 
