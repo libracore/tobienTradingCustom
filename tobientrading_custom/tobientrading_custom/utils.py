@@ -127,6 +127,15 @@ def get_delivery_note_dashboard_data(data):
 
 @frappe.whitelist()
 def get_emergency_contact(dt, dn):
+    if dt not in ("Customer", "Supplier"):
+        frappe.throw(_("Not permitted"), frappe.PermissionError)
+    frappe.has_permission(dt, "read", throw=True)
+    if not frappe.db.exists(dt, dn):
+        return []
+    frappe.has_permission(dt, "read", doc=dn, throw=True)
+    if not frappe.has_permission("Contact", "read"):
+        return []
+
     contacts = frappe.db.sql("""
         SELECT
             `tabContact`.`name`,
@@ -137,11 +146,11 @@ def get_emergency_contact(dt, dn):
         LEFT JOIN `tabDynamic Link` ON
             `tabDynamic Link`.`parent` = `tabContact`.`name`
             AND `tabDynamic Link`.`parenttype` = "Contact"
-            AND `tabDynamic Link`.`link_doctype` = "{dt}"
-        WHERE `tabDynamic Link`.`link_name` = "{dn}"
+            AND `tabDynamic Link`.`link_doctype` = %(dt)s
+        WHERE `tabDynamic Link`.`link_name` = %(dn)s
             AND `tabContact`.`is_emergency_contact` = 1
         ;
-    """.format(dt=dt, dn=dn), as_dict=True)
+    """, {"dt": dt, "dn": dn}, as_dict=True)
 
     return contacts
 

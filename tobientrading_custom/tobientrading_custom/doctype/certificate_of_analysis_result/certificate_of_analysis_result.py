@@ -9,6 +9,8 @@ class CertificateofAnalysisResult(Document):
 
 @frappe.whitelist()
 def get_test_type_and_subcategory(parameter):
+	frappe.has_permission("Measurement Parameter", "select", throw=True)
+
 	query = """
 		SELECT 
        `tabMeasurement Parameter`.`test_type`, 
@@ -16,10 +18,10 @@ def get_test_type_and_subcategory(parameter):
        `tabTest Type Subcategory`.`subcategory` AS `subcategory_name`
 		FROM `tabMeasurement Parameter`
         LEFT JOIN `tabTest Type Subcategory` ON `tabMeasurement Parameter`.`subcategory` = `tabTest Type Subcategory`.`name`
-		WHERE `parameter` = '{parameter}'
-	""".format(parameter=parameter)
+		WHERE `parameter` = %(parameter)s
+	"""
 
-	results = frappe.db.sql(query, as_dict=True)
+	results = frappe.db.sql(query, {"parameter": parameter}, as_dict=True)
 	return results
 
 def update_test_type_and_subcategory(doc, method):
