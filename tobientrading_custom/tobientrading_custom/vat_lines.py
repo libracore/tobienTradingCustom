@@ -38,8 +38,8 @@ SETTINGS = {
 
 def get_vat_lines(doctype, filters):
     """All lines of submitted invoices of `doctype` posted in the period, with
-    `tax_amount` (transaction currency) and `base_tax_amount` (company currency)
-    as booked. Filters: company, start_date, end_date (posting date, required),
+    `tax_amount` (transaction currency), `base_tax_amount` (company currency)
+    as booked, and `base_tax_by_account` ({tax account: company currency}). Filters: company, start_date, end_date (posting date, required),
     delivery_date_from, delivery_date_to (optional, on the line)."""
     s = SETTINGS[doctype]
     values = {"company": filters.get("company"), "start_date": filters.get("start_date"),
@@ -101,6 +101,7 @@ def get_vat_lines(doctype, filters):
     for line in lines:
         line.tax_amount = 0
         line.base_tax_amount = 0
+        line.base_tax_by_account = {}
         rates = templates.get(line.item_tax_template) or {}
         line.tax_rate = max(rates.values()) if rates else 0
         by_invoice.setdefault(line.invoice, []).append(line)
@@ -115,6 +116,8 @@ def get_vat_lines(doctype, filters):
         for line, share in get_shares(invoice_lines, tax.account_head, templates):
             line.tax_amount += sign * (tax.tax_amount or 0) * share
             line.base_tax_amount += sign * (tax.base_tax_amount or 0) * share
+            line.base_tax_by_account[tax.account_head] = (line.base_tax_by_account.get(tax.account_head, 0)
+                                                          + sign * (tax.base_tax_amount or 0) * share)
 
     date_from, date_to = filters.get("delivery_date_from"), filters.get("delivery_date_to")
     if date_from or date_to:

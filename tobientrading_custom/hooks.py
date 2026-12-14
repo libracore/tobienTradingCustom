@@ -52,6 +52,7 @@ doctype_js = {
     "Sales Order": "public/js/sales_order.js",
     "Supplier": "public/js/supplier.js",
     "Supplier Quotation": "public/js/supplier_quotation.js",
+    "VAT Declaration": "public/js/vat_declaration.js",
     "Work Order": "public/js/work_order.js",
 }
 doctype_list_js = {

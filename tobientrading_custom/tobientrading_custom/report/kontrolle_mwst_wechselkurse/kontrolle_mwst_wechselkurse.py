@@ -7,7 +7,7 @@ from frappe import _
 from frappe.utils import add_days, add_months, flt, getdate, nowdate
 
 # amount columns that are summed up in the total row (exchange rates are not summable)
-TOTAL_FIELDS = ["base_grand_total", "oldquery_tax", "total_taxes_and_charges", "gl_tax_amount_chf", "tax_delta_chf", "overall_tax_delta_chf"]
+TOTAL_FIELDS = ["base_grand_total", "total_taxes_and_charges", "gl_tax_amount_chf", "tax_delta_chf"]
 
 def execute(filters=None):
     columns, data = [], []
@@ -27,11 +27,9 @@ def execute(filters=None):
         {"label": _("Date"), "fieldname": "posting_date", "fieldtype": "Date", "width": 100},
         {"label": _("Total"), "fieldname": "base_grand_total", "fieldtype": "Currency", "width": 100},
         {"label": _("Taxes and Charges"), "fieldname": "taxes_and_charges", "fieldtype": "Data", "width": 160},
-        {"label": _("Reported Tax Amount"), "fieldname": "oldquery_tax", "fieldtype": "Float", "width": 180},
         {"label": _("Document Tax Amount CHF"), "fieldname": "total_taxes_and_charges", "fieldtype": "Float", "width": 220},
         {"label": _("GL Entry Tax Amount CHF"), "fieldname": "gl_tax_amount_chf", "fieldtype": "Float", "width": 200},
         {"label": _("Tax Delta (GL - Doc) CHF"), "fieldname": "tax_delta_chf", "fieldtype": "Float", "width": 200},
-        {"label": _("Tax Delta (GL - reported) CHF"), "fieldname": "overall_tax_delta_chf", "fieldtype": "Float", "width": 230},
         {"label": _("System Exchange Rate"), "fieldname": "system_exchange_rate", "fieldtype": "Float", "width": 180},
         {"label": _("Doc Exchange Rate"), "fieldname": "doc_exchange_rate", "fieldtype": "Float", "width": 160},
         {"label": _("Exchange Rate Delta"), "fieldname": "exchange_rate_delta", "fieldtype": "Float", "width": 170},
@@ -104,7 +102,6 @@ def get_data(from_date, end_date, code, company="%"):
     if frappe.db.exists("VAT query", "viewVAT_{code}".format(code=code)):
         sql_query = ("""SELECT *,
                   ( `gl_tax_amount_chf` - `total_taxes_and_charges` ) AS `tax_delta_chf`,
-                  ( IFNULL(`oldquery_tax`,`gl_tax_amount_chf`) - `total_taxes_and_charges` ) AS `overall_tax_delta_chf`,
                   IF(`doc_exchange_rate` != 0, ROUND(`doc_exchange_rate` - `system_exchange_rate`, 4), 0) AS `exchange_rate_delta`
                 FROM ({query}) AS `s`
                 WHERE `s`.`posting_date` >= '{start_date}'
