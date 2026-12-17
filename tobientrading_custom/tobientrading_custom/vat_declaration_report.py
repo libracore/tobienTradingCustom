@@ -141,9 +141,9 @@ def regenerate_report(name):
     return [attach_workbook(doc, generated), attach_print(doc, generated)]
 
 
-def get_folder(doc):
+def get_folder(doc, root=None):
     safe_title = get_safe_title(doc)
-    return create_folder(safe_title, create_folder(_("VAT Declaration"), "Home"))
+    return create_folder(safe_title, create_folder(root or _("VAT Declaration"), "Home"))
 
 
 def get_safe_title(doc):
@@ -187,9 +187,9 @@ def get_relevant_codes(doc):
     return codes
 
 
-def get_query_info(code):
+def get_query_info(code, prefix="viewVAT_"):
     """VAT query text and version (number of saved changes, from the Version history)."""
-    name = "viewVAT_{0}".format(code)
+    name = "{0}{1}".format(prefix, code)
     if not frappe.db.exists("VAT query", name):
         return None
     q = frappe.db.get_value("VAT query", name, ["query", "modified", "modified_by", "creation"], as_dict=True)
@@ -248,16 +248,18 @@ def write_header(ws, row, headers):
     ws.row_dimensions[row].height = 32
 
 
-def write_kontrolle_sheet(wb, doc, codes, queries):
+def write_kontrolle_sheet(wb, doc, codes, queries, title=KONTROLLE, columns=KONTROLLE_COLUMNS,
+                          description="all rows of the VAT queries, at submission. Filter column Code to see one code."):
     """All rows of the VAT queries of this declaration in one sheet (like the
     report "Kontrolle MwSt kombiniert", plus the columns of "Kontrolle MwSt
-    Wechselkurse"). Returns {code: {"error", "empty", "rows"}}."""
-    ws = wb.create_sheet(KONTROLLE)
-    ws["A1"] = "Kontrolle MwSt kombiniert - {0}".format(doc.title)
+    Wechselkurse"). Columns A..G must be Code .. Tax Amount as in KONTROLLE_COLUMNS
+    (the summary sums F and G). Returns {code: {"error", "empty", "rows"}}."""
+    ws = wb.create_sheet(title)
+    ws["A1"] = "{0} - {1}".format(title, doc.title)
     ws["A1"].font = Font(name=FONT, bold=True, size=12)
-    ws["A2"] = "Period {0} .. {1}; all rows of the VAT queries, at submission. Filter column Code to see one code.".format(doc.start_date, doc.end_date)
+    ws["A2"] = "Period {0} .. {1}; {2}".format(doc.start_date, doc.end_date, description)
     ws["A2"].font = GREY
-    write_header(ws, K_FIRST - 1, [h for h, k, w, a in KONTROLLE_COLUMNS])
+    write_header(ws, K_FIRST - 1, [h for h, k, w, a in columns])
     r = K_FIRST
     stats = {}
     for code, fields in codes:
@@ -265,7 +267,7 @@ def write_kontrolle_sheet(wb, doc, codes, queries):
         if not q:
             continue
         rows, error = run_query(q.query, doc)
-        stats[code] = {"error": error, "empty": 0, "rows": len(rows)}
+        stats[code] = {"error": error, "empty": 0, "rows": len(rows), "data": rows}
         counts_total = any(m == "total" for f, m, rf in fields)
         for row in rows:
             row = dict(row)
@@ -285,7 +287,7 @@ def write_kontrolle_sheet(wb, doc, codes, queries):
             if row.get("base_grand_total") is None and counts_total:
                 check = "Total is empty - missing exchange rate? Not counted."
                 stats[code]["empty"] += 1
-            for col, (h, key, w, is_amount) in enumerate(KONTROLLE_COLUMNS, 1):
+            for col, (h, key, w, is_amount) in enumerate(columns, 1):
                 cell = ws.cell(row=r, column=col, value=row.get(key) if key else check)
                 cell.font = NORMAL
                 if is_amount:
@@ -298,8 +300,8 @@ def write_kontrolle_sheet(wb, doc, codes, queries):
                     cell.fill = WARN_FILL
             r += 1
     last = max(r - 1, K_FIRST)
-    ws.auto_filter.ref = "A{0}:{1}{2}".format(K_FIRST - 1, col_letter(len(KONTROLLE_COLUMNS)), last)
-    for col, (h, k, width, a) in enumerate(KONTROLLE_COLUMNS, 1):
+    ws.auto_filter.ref = "A{0}:{1}{2}".format(K_FIRST - 1, col_letter(len(columns)), last)
+    for col, (h, k, width, a) in enumerate(columns, 1):
         ws.column_dimensions[col_letter(col)].width = width
     ws.freeze_panes = "C{0}".format(K_FIRST)
     return stats
@@ -564,7 +566,7 @@ def write_summary(ws, doc, stats, queries, generated, vk, ek):
     ws.sheet_properties.pageSetUpPr.fitToPage = True
 
 
-def write_query_sheet(wb, queries):
+def write_query_sheet(wb, queries, prefix="viewVAT_"):
     ws = wb.create_sheet("VAT queries")
     for i, h in enumerate(("Code", "VAT query", "Version", "Query text"), 1):
         c = ws.cell(row=1, column=i, value=h)
@@ -573,7 +575,7 @@ def write_query_sheet(wb, queries):
     r = 2
     for code, q in queries.items():
         ws.cell(row=r, column=1, value=int(code)).font = NORMAL
-        ws.cell(row=r, column=2, value="viewVAT_{0}".format(code)).font = NORMAL
+        ws.cell(row=r, column=2, value="{0}{1}".format(prefix, code)).font = NORMAL
         ws.cell(row=r, column=3, value=q.label if q else "does not exist").font = NORMAL
         c = ws.cell(row=r, column=4, value=q.query if q else None)
         c.font = Font(name="Courier New", size=9)
@@ -581,6 +583,6 @@ def write_query_sheet(wb, queries):
         for col in (1, 2, 3):
             ws.cell(row=r, column=col).alignment = Alignment(vertical="top", wrap_text=True)
         r += 1
-    for col, width in zip("ABCD", (7, 14, 30, 140)):
+    for col, width in zip("ABCD", (7, 16, 30, 140)):
         ws.column_dimensions[col].width = width
     ws.freeze_panes = "A2"
