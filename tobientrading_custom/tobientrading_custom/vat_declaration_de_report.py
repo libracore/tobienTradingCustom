@@ -281,7 +281,7 @@ def write_summary(ws, doc, codes, stats, queries, generated, vk, ek):
         ws.cell(row=r, column=1, value="WARNING: " + w).font = RED
         r += 1
     r += 1
-    write_header(ws, r, ["Kz", "Kennziffer (Vordruck)", "Field", "Measure", "Declared", "Kontrolle USt DE (at submission)",
+    write_header(ws, r, ["Kz", "Kennziffer (Vordruck)", "Measure", "Declared", "Kontrolle USt DE (at submission)",
                          "Difference (Kontrolle - declared)", "Query version"])
     r += 1
     first_value_row = r
@@ -293,18 +293,17 @@ def write_summary(ws, doc, codes, stats, queries, generated, vk, ek):
             ws.cell(row=r, column=1, value=int(code))
             label = meta.get_label(fieldname)
             ws.cell(row=r, column=2, value=_(label, lang="de"))
-            ws.cell(row=r, column=3, value="{0} ({1})".format(label, fieldname))
-            ws.cell(row=r, column=4, value="Amount" if measure == "total" else "Tax")
-            ws.cell(row=r, column=5, value=doc.get(fieldname) or 0).font = BLUE
+            ws.cell(row=r, column=3, value="Amount" if measure == "total" else "Tax")
+            ws.cell(row=r, column=4, value=doc.get(fieldname) or 0).font = BLUE
             if code in stats:
                 value_col = "F" if measure == "total" else "G"
-                ws.cell(row=r, column=6, value="=SUMIFS({0}!${1}:${1},{0}!$A:$A,$A{2})".format(KS, value_col, r))
-                ws.cell(row=r, column=8, value=queries[code].label)
+                ws.cell(row=r, column=5, value="=SUMIFS({0}!${1}:${1},{0}!$A:$A,$A{2})".format(KS, value_col, r))
+                ws.cell(row=r, column=7, value=queries[code].label)
             else:
-                ws.cell(row=r, column=6, value="=E{0}".format(r))
-                ws.cell(row=r, column=8, value="no VAT query {0}{1} - entered by hand; copied to the Kontrolle column".format(PREFIX, code))
-            ws.cell(row=r, column=7, value="=F{0}-E{0}".format(r))
-            for c in (5, 6, 7):
+                ws.cell(row=r, column=5, value="=D{0}".format(r))
+                ws.cell(row=r, column=7, value="no VAT query {0}{1} - entered by hand; copied to the Kontrolle column".format(PREFIX, code))
+            ws.cell(row=r, column=6, value="=E{0}-D{0}".format(r))
+            for c in (4, 5, 6):
                 ws.cell(row=r, column=c).number_format = NUM
             r += 1
     r += 1
@@ -315,17 +314,17 @@ def write_summary(ws, doc, codes, stats, queries, generated, vk, ek):
     def line(label, formula_for_col, stored_field, bold=False):
         nonlocal r
         ws.cell(row=r, column=2, value=label).font = BOLD
-        for col in "EF":
+        for col in "DE":
             c = ws["{0}{1}".format(col, r)]
             c.value = formula_for_col(col)
             c.number_format = NUM
             if bold:
                 c.font = BOLD
-        ws["G{0}".format(r)] = "=F{0}-E{0}".format(r)
-        ws["G{0}".format(r)].number_format = NUM
-        for col in "BCDEFG":
+        ws["F{0}".format(r)] = "=E{0}-D{0}".format(r)
+        ws["F{0}".format(r)].number_format = NUM
+        for col in "BCDEF":
             ws["{0}{1}".format(col, r)].fill = TOTAL_FILL
-        ws.cell(row=r, column=8, value="stored on the declaration: {0:,.2f}".format(doc.get(stored_field) or 0)).font = GREY
+        ws.cell(row=r, column=7, value="stored on the declaration: {0:,.2f}".format(doc.get(stored_field) or 0)).font = GREY
         r += 1
         return r - 1
 
@@ -348,8 +347,8 @@ def write_summary(ws, doc, codes, stats, queries, generated, vk, ek):
         r += 1
     r += 1
 
-    ws.conditional_formatting.add("G{0}:G{1}".format(first_value_row, last_value_row),
-                                  FormulaRule(formula=["ABS(G{0})>{1}".format(first_value_row, TOLERANCE)], font=RED_BOLD))
+    ws.conditional_formatting.add("F{0}:F{1}".format(first_value_row, last_value_row),
+                                  FormulaRule(formula=["ABS(F{0})>{1}".format(first_value_row, TOLERANCE)], font=RED_BOLD))
     notes = [
         "Declared = values on the submitted declaration. Kontrolle USt DE = the VAT queries {0}<Kennziffer> the declaration reads its values from, run at the moment of submission; the sheet '{1}' lists their rows (filter by Code).".format(PREFIX, KONTROLLE),
         "A difference means the value on the declaration was not (or no longer) what the query returns at submission, e.g. it was entered or changed by hand, or documents were booked after 'Get values' was pressed. Differences above {0:.2f} are red.".format(TOLERANCE),
@@ -361,7 +360,7 @@ def write_summary(ws, doc, codes, stats, queries, generated, vk, ek):
     for t in notes:
         ws.cell(row=r, column=1, value=t).font = GREY
         r += 1
-    for col, width in zip("ABCDEFGH", (6, 52, 34, 9, 16, 18, 18, 52)):
+    for col, width in zip("ABCDEFG", (6, 60, 9, 16, 18, 18, 52)):
         ws.column_dimensions[col].width = width
     for row in ws.iter_rows(min_col=1, max_col=1):
         if isinstance(row[0].value, int):
