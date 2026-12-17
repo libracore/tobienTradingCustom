@@ -40,11 +40,21 @@ def get_vat_lines(doctype, filters):
     """All lines of submitted invoices of `doctype` posted in the period, with
     `tax_amount` (transaction currency), `base_tax_amount` (company currency)
     as booked, and `base_tax_by_account` ({tax account: company currency}). Filters: company, start_date, end_date (posting date, required),
-    delivery_date_from, delivery_date_to (optional, on the line)."""
+    delivery_date_from, delivery_date_to (optional, on the line).
+    With by_delivery_date, start_date/end_date select the lines by their delivery date
+    instead (as the German VAT queries do); the tax is still split over all lines of
+    each invoice."""
     s = SETTINGS[doctype]
     values = {"company": filters.get("company"), "start_date": filters.get("start_date"),
               "end_date": filters.get("end_date"), "doctype": doctype}
-    invoice_conditions = """`inv`.`docstatus` = 1
+    if filters.get("by_delivery_date"):
+        invoice_conditions = """`inv`.`docstatus` = 1
+            AND `inv`.`company` = %(company)s
+            AND `inv`.`name` IN (SELECT `parent` FROM `tab{item}`
+                                 WHERE `delivery_date` >= %(start_date)s AND `delivery_date` <= %(end_date)s)""".format(item=s["item"])
+        filters = frappe._dict(filters, delivery_date_from=filters.get("start_date"), delivery_date_to=filters.get("end_date"))
+    else:
+        invoice_conditions = """`inv`.`docstatus` = 1
             AND `inv`.`company` = %(company)s
             AND `inv`.`posting_date` >= %(start_date)s
             AND `inv`.`posting_date` <= %(end_date)s"""

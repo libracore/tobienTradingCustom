@@ -53,6 +53,7 @@ doctype_js = {
     "Supplier": "public/js/supplier.js",
     "Supplier Quotation": "public/js/supplier_quotation.js",
     "VAT Declaration": "public/js/vat_declaration.js",
+    "VAT Declaration DE": "public/js/vat_declaration_de.js",
     "Work Order": "public/js/work_order.js",
 }
 doctype_list_js = {
@@ -154,6 +155,9 @@ doc_events = {
     },
     "VAT Declaration": {
         "on_submit": "tobientrading_custom.tobientrading_custom.vat_declaration_report.attach_vat_declaration_report"
+    },
+    "VAT Declaration DE": {
+        "on_submit": "tobientrading_custom.tobientrading_custom.vat_declaration_de_report.attach_vat_declaration_de_report"
     },
     "Technical Data Sheet": {
         "on_submit": "tobientrading_custom.tobientrading_custom.utils.attach_pdf_hook",
