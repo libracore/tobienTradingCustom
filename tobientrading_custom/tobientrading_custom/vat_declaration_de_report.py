@@ -42,54 +42,54 @@ KONTROLLE_DE_COLUMNS = [c for c in KONTROLLE_COLUMNS[:7]] + [KONTROLLE_COLUMNS[-
 KONTROLLE_DE_COLUMNS[3] = ("Date (delivery)", "posting_date", 11, False)
 KONTROLLE_DE_COLUMNS[4] = ("Tax template / account", "taxes_and_charges", 40, False)
 
-# Kennziffer -> (description, [(declaration field, measure "total"|"tax", None)]),
-# in the order of the form; the fields and queries are exactly the ones
-# vat_declaration_de.js get_values() fills ("total" = sum of base_grand_total,
-# "tax" = sum of total_taxes_and_charges).
+# Kennziffer -> [measures], in the order of the form; the fields and queries are
+# exactly the ones vat_declaration_de.js get_values() fills ("amount_<Kz>" = sum of
+# base_grand_total, "tax_<Kz>" = sum of total_taxes_and_charges). The texts come from
+# the field labels (erpnextswiss: English, translated to the official German wording).
 CODES = [
-    ("81", "Steuerpflichtige Umsätze 19 %", ["amount", "tax"]),
-    ("86", "Steuerpflichtige Umsätze 7 %", ["amount", "tax"]),
-    ("35", "Umsätze zu anderen Steuersätzen", ["amount", "tax"]),
-    ("77", "Lieferungen land- und forstwirtschaftlicher Betriebe (§ 24 UStG)", ["amount", "tax"]),
-    ("76", "Umsätze, für die eine Steuer nach § 24 UStG zu entrichten ist", ["amount", "tax"]),
-    ("41", "Innergemeinschaftliche Lieferungen an Abnehmer mit USt-IdNr.", ["amount"]),
-    ("44", "Innergemeinschaftliche Lieferungen neuer Fahrzeuge an Abnehmer ohne USt-IdNr.", ["amount"]),
-    ("49", "Innergemeinschaftliche Lieferungen neuer Fahrzeuge außerhalb eines Unternehmens", ["amount"]),
-    ("43", "Weitere steuerfreie Umsätze mit Vorsteuerabzug (z.B. Ausfuhrlieferungen)", ["amount"]),
-    ("48", "Steuerfreie Umsätze ohne Vorsteuerabzug", ["amount"]),
-    ("89", "Steuerpflichtige innergemeinschaftliche Erwerbe 19 %", ["amount", "tax"]),
-    ("93", "Steuerpflichtige innergemeinschaftliche Erwerbe 7 %", ["amount", "tax"]),
-    ("95", "Innergemeinschaftliche Erwerbe zu anderen Steuersätzen", ["amount", "tax"]),
-    ("94", "Innergemeinschaftliche Erwerbe neuer Fahrzeuge", ["amount", "tax"]),
-    ("91", "Steuerfreie innergemeinschaftliche Erwerbe", ["amount"]),
-    ("46", "Sonstige Leistungen eines im übrigen Gemeinschaftsgebiet ansässigen Unternehmers (§ 13b UStG)", ["amount", "tax"]),
-    ("73", "Lieferungen sicherungsübereigneter Gegenstände / Umsätze nach GrEStG (§ 13b UStG)", ["amount", "tax"]),
-    ("84", "Andere Leistungen (§ 13b UStG)", ["amount", "tax"]),
-    ("42", "Lieferungen des ersten Abnehmers bei innergemeinschaftlichen Dreiecksgeschäften", ["amount"]),
-    ("60", "Steuerpflichtige Umsätze, für die der Leistungsempfänger die Steuer schuldet", ["amount"]),
-    ("21", "Nicht steuerbare sonstige Leistungen (Leistungsort im übrigen Gemeinschaftsgebiet)", ["amount"]),
-    ("45", "Übrige nicht steuerbare Umsätze", ["amount"]),
-    ("66", "Vorsteuerbeträge aus Rechnungen von anderen Unternehmern", ["tax"]),
-    ("61", "Vorsteuerbeträge aus dem innergemeinschaftlichen Erwerb", ["tax"]),
-    ("62", "Entstandene Einfuhrumsatzsteuer", ["tax"]),
-    ("67", "Vorsteuerbeträge aus Leistungen im Sinne des § 13b UStG", ["tax"]),
-    ("63", "Vorsteuerbeträge nach allgemeinen Durchschnittssätzen", ["tax"]),
-    ("59", "Vorsteuerabzug für innergemeinschaftliche Lieferungen neuer Fahrzeuge", ["tax"]),
-    ("64", "Berichtigung des Vorsteuerabzugs", ["tax"]),
-    ("65", "Steuer infolge Wechsels der Besteuerungsform", ["tax"]),
-    ("69", "In Rechnungen unrichtig oder unberechtigt ausgewiesene Steuerbeträge", ["tax"]),
-    ("39", "Abzug der festgesetzten Sondervorauszahlung", ["tax"]),
+    ("81", ["amount", "tax"]),
+    ("86", ["amount", "tax"]),
+    ("35", ["amount", "tax"]),
+    ("77", ["amount", "tax"]),
+    ("76", ["amount", "tax"]),
+    ("41", ["amount"]),
+    ("44", ["amount"]),
+    ("49", ["amount"]),
+    ("43", ["amount"]),
+    ("48", ["amount"]),
+    ("89", ["amount", "tax"]),
+    ("93", ["amount", "tax"]),
+    ("95", ["amount", "tax"]),
+    ("94", ["amount", "tax"]),
+    ("91", ["amount"]),
+    ("46", ["amount", "tax"]),
+    ("73", ["amount", "tax"]),
+    ("84", ["amount", "tax"]),
+    ("42", ["amount"]),
+    ("60", ["amount"]),
+    ("21", ["amount"]),
+    ("45", ["amount"]),
+    ("66", ["tax"]),
+    ("61", ["tax"]),
+    ("62", ["tax"]),
+    ("67", ["tax"]),
+    ("63", ["tax"]),
+    ("59", ["tax"]),
+    ("64", ["tax"]),
+    ("65", ["tax"]),
+    ("69", ["tax"]),
+    ("39", ["tax"]),
 ]
-DESCRIPTIONS = {code: d for code, d, m in CODES}
-# as recalculate() in vat_declaration_de.js (65 and 69 are not part of it)
+# as recalculate() in vat_declaration_de.js and the form: Kz 83 = line 45 + 65 + 69 - 39
 REVENUE_TAX = ["81", "86", "35", "77", "76", "89", "93", "95", "94", "46", "73", "84"]
 PRETAX = ["66", "61", "62", "67", "63", "59", "64"]
+OTHER_TAX = ["65", "69"]
 
 
 def get_codes():
     """[(code, [(fieldname, measure, None)])] as write_kontrolle_sheet expects."""
     return [(code, [("{0}_{1}".format(m, code), "total" if m == "amount" else "tax", None) for m in measures])
-            for code, d, measures in CODES]
+            for code, measures in CODES]
 
 
 def attach_vat_declaration_de_report(doc, event=None):
@@ -281,7 +281,7 @@ def write_summary(ws, doc, codes, stats, queries, generated, vk, ek):
         ws.cell(row=r, column=1, value="WARNING: " + w).font = RED
         r += 1
     r += 1
-    write_header(ws, r, ["Kz", "Kennziffer", "Field", "Measure", "Declared", "Kontrolle USt DE (at submission)",
+    write_header(ws, r, ["Kz", "Kennziffer (Vordruck)", "Field", "Measure", "Declared", "Kontrolle USt DE (at submission)",
                          "Difference (Kontrolle - declared)", "Query version"])
     r += 1
     first_value_row = r
@@ -291,8 +291,9 @@ def write_summary(ws, doc, codes, stats, queries, generated, vk, ek):
         for fieldname, measure, ratefield in fields:
             rowof[fieldname] = r
             ws.cell(row=r, column=1, value=int(code))
-            ws.cell(row=r, column=2, value=DESCRIPTIONS[code])
-            ws.cell(row=r, column=3, value="{0} ({1})".format(_(meta.get_label(fieldname)), fieldname))
+            label = meta.get_label(fieldname)
+            ws.cell(row=r, column=2, value=_(label, lang="de"))
+            ws.cell(row=r, column=3, value="{0} ({1})".format(label, fieldname))
             ws.cell(row=r, column=4, value="Amount" if measure == "total" else "Tax")
             ws.cell(row=r, column=5, value=doc.get(fieldname) or 0).font = BLUE
             if code in stats:
@@ -328,14 +329,15 @@ def write_summary(ws, doc, codes, stats, queries, generated, vk, ek):
         r += 1
         return r - 1
 
-    revenue = line("Total revenue tax = " + " + ".join(REVENUE_TAX),
+    revenue = line("Umsatzsteuer (Zeile 37) = " + " + ".join(REVENUE_TAX),
                    lambda col: "=" + "+".join(ref(col, c) for c in REVENUE_TAX), "total_revenue_tax")
-    pretax = line("Total pretax = " + " + ".join(PRETAX),
+    pretax = line("Abziehbare Vorsteuerbeträge (Zeilen 38 bis 44) = " + " + ".join(PRETAX),
                   lambda col: "=" + "+".join(ref(col, c) for c in PRETAX), "total_pretax")
-    preliminary = line("Preliminary tax = revenue tax - pretax",
+    preliminary = line("Verbleibender Betrag (Zeile 45) = Zeile 37 - Zeilen 38 bis 44",
                        lambda col: "={0}{1}-{0}{2}".format(col, revenue, pretax), "preliminary_tax")
-    line("Tax due (83) = preliminary tax - 39",
-         lambda col: "={0}{1}-{2}".format(col, preliminary, ref(col, "39")), "tax_due", bold=True)
+    line("Kz 83: Verbleibende Vorauszahlung / Überschuss = Zeile 45 + 65 + 69 - 39",
+         lambda col: "={0}{1}+{2}-{3}".format(col, preliminary, "+".join(ref(col, c) for c in OTHER_TAX), ref(col, "39")),
+         "tax_due", bold=True)
     last_value_row = r - 1
     r += 1
 
@@ -351,7 +353,7 @@ def write_summary(ws, doc, codes, stats, queries, generated, vk, ek):
     notes = [
         "Declared = values on the submitted declaration. Kontrolle USt DE = the VAT queries {0}<Kennziffer> the declaration reads its values from, run at the moment of submission; the sheet '{1}' lists their rows (filter by Code).".format(PREFIX, KONTROLLE),
         "A difference means the value on the declaration was not (or no longer) what the query returns at submission, e.g. it was entered or changed by hand, or documents were booked after 'Get values' was pressed. Differences above {0:.2f} are red.".format(TOLERANCE),
-        "The totals are calculated as the declaration form does (Recalculate); Kennziffern 65 and 69 are not part of them there either.",
+        "The totals are calculated as on the official form USt 1 A (and by Recalculate on the declaration); Kz 83 includes Kz 65 and 69, which older erpnextswiss versions left out.",
         "The sheets DE VK and DE EK list every line of the sales / purchase invoices with German VAT that were delivered in the period, with the VAT booked on them and the Kennziffern they are declared in (column Kennziffern). "
         "The queries sum the line amount before invoice discounts, the sheets show the net amount.",
         "The sheet 'VAT queries' holds the full text of every query used. Amounts in EUR. Blue numbers are values from the system; black numbers are formulas.",
