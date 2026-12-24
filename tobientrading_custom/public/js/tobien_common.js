@@ -43,6 +43,51 @@ function prepare_naming_series(frm) {
     }
 }
 
+// Purchase documents: after a company change, also switch the addresses, warehouses,
+// cost centers, expense accounts and taxes that ERPNext leaves at the previous company (#95).
+// Waits for ERPNext's own company handlers (addresses, party account, ...) so their
+// replies cannot overwrite ours, then applies what the server computed.
+function apply_company_defaults(frm) {
+    if (frm.doc.docstatus !== 0 || !frm.doc.company) {
+        return;
+    }
+    let company = frm.doc.company;
+    frappe.after_ajax(function() {
+        if (frm.doc.company !== company) {
+            return;  // changed again meanwhile, that change runs its own update
+        }
+        frappe.call({
+            method: "tobientrading_custom.tobientrading_custom.company_defaults.get_company_switch_values",
+            args: { doc: frm.doc },
+            callback: function(r) {
+                if (!r.message || frm.doc.company !== company) {
+                    return;
+                }
+                // header first: clearing a header warehouse must not touch the rows afterwards
+                let header = r.message.header || {};
+                let items = r.message.items || {};
+                let remove_taxes = r.message.remove_taxes || [];
+                Promise.resolve(Object.keys(header).length ? frm.set_value(header) : null).then(function() {
+                    // drop tax rows on the previous company's accounts
+                    if (remove_taxes.length) {
+                        (frm.doc.taxes || []).filter(t => remove_taxes.includes(t.name)).forEach(function(t) {
+                            frappe.model.clear_doc(t.doctype, t.name);
+                        });
+                        frm.refresh_field("taxes");
+                        frm.cscript.calculate_taxes_and_totals && frm.cscript.calculate_taxes_and_totals();
+                    }
+                    // item rows; a new item tax template adds the new company's tax rows
+                    (frm.doc.items || []).forEach(function(row) {
+                        if (items[row.name]) {
+                            frappe.model.set_value(row.doctype, row.name, items[row.name]);
+                        }
+                    });
+                });
+            }
+        });
+    });
+}
+
 // Sales/Purchase Order: Create > Transport Order (items are fetched by the Transport Order form)
 function add_create_transport_order_button(frm, per_done_field) {
     if (frm.doc.docstatus === 1 && frm.doc[per_done_field] < 100 && !["Closed", "On Hold"].includes(frm.doc.status)) {
