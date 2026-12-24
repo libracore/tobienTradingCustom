@@ -28,6 +28,7 @@ frappe.ui.form.on('Purchase Receipt', {
     },
     company: function(frm) {
         prepare_naming_series(frm);  // common function
+        apply_company_defaults(frm);  // common function: addresses, warehouses, cost centers, accounts
     },
     before_submit: function(frm) {
         if(frm.doc.items.length > 0) {

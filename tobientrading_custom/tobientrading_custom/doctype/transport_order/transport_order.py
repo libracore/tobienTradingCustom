@@ -6,7 +6,30 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt
 from tobientrading_custom.tobientrading_custom.utils import get_batch_info
+from frappe.model.mapper import map_child_doc
 from erpnext.stock.get_item_details import get_conversion_factor
+
+# Same item mapping as erpnext.selling.doctype.sales_order.sales_order.make_delivery_note
+SO_ITEM_TO_DN_ITEM = {
+    "doctype": "Delivery Note Item",
+    "field_map": {
+        "rate": "rate",
+        "name": "so_detail",
+        "parent": "against_sales_order",
+    },
+}
+
+# Per-unit pricing fields of a Delivery Note Item that must match the Sales Order
+PRICING_FIELDS = (
+    "price_list_rate", "base_price_list_rate",
+    "margin_type", "margin_rate_or_amount", "rate_with_margin", "base_rate_with_margin",
+    "discount_percentage", "discount_amount",
+    "rate", "base_rate", "pricing_rules", "is_free_item",
+)
+PER_UNIT_FIELDS = (
+    "price_list_rate", "base_price_list_rate", "rate_with_margin", "base_rate_with_margin",
+    "discount_amount", "rate", "base_rate",
+)
 
 class TransportOrder(Document):
 	pass
@@ -41,6 +64,19 @@ def get_matching_batches(sales_order, sales_order_item):
         status = 'insufficient_stock'
     return {'status': status, 'batches': batches}
 
+def set_uom_keep_pricing(dn_item, uom):
+    """Switch a mapped DN item to another UOM (the Transport Order works in stock UOM),
+    converting the per-unit prices so the price per stock unit stays as agreed."""
+    old_factor = flt(dn_item.conversion_factor) or 1
+    new_factor = flt(get_conversion_factor(dn_item.item_code, uom).get("conversion_factor")) or 1
+    ratio = new_factor / old_factor
+    dn_item.uom = uom
+    dn_item.conversion_factor = new_factor
+    for f in PER_UNIT_FIELDS:
+        dn_item.set(f, flt(dn_item.get(f)) * ratio)
+    if dn_item.margin_type == "Amount":
+        dn_item.margin_rate_or_amount = flt(dn_item.margin_rate_or_amount) * ratio
+
 @frappe.whitelist()
 def create_delivery_note(transport_order):
     from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
@@ -61,48 +97,48 @@ def create_delivery_note(transport_order):
     dn = make_delivery_note(sales_orders[0], kwargs={"skip_item_mapping": True})
     dn.transport_order = to_doc.name
 
-    # Look up the items of every linked Sales Order so we can copy item-level details
-    # (warehouse, cost center, project) and keep the reference to the originating Sales
-    # Order Item - and thus its Sales Order - intact.
+    # Look up the items of every linked Sales Order so each Delivery Note line can be
+    # mapped from its originating Sales Order Item.
     so_items = {}
     for so_name in sales_orders:
         so_doc = frappe.get_doc("Sales Order", so_name)
         for row in so_doc.items:
-            so_items[row.name] = row
+            so_items[row.name] = (row, so_doc)
 
     for item in to_doc.items:
-        dn_item = dn.append("items", {})
-        dn_item.item_code = item.item_code
-        dn_item.qty = flt(item.quantity)
-        dn_item.uom = item.uom
-        dn_item.rate = item.rate
+        so_item, so_doc = so_items.get(item.sales_order_item) or (None, None)
+        if so_item:
+            # Map the Sales Order Item exactly like ERPNext's own SO -> DN mapping does:
+            # every field the two child tables share is copied (price list rate, discount
+            # and margin, pricing rules, description, tax template, warehouse, cost center,
+            # project, weights, customer item code, ...), plus the SO back references.
+            dn_item = map_child_doc(so_item, dn, SO_ITEM_TO_DN_ITEM, so_doc)
+            # Quantity, UOM and batch come from the Transport Order
+            dn_item.qty = flt(item.quantity)
+            if item.uom and item.uom != so_item.uom:
+                set_uom_keep_pricing(dn_item, item.uom)
+        else:
+            dn_item = dn.append("items", {})
+            dn_item.item_code = item.item_code
+            dn_item.qty = flt(item.quantity)
+            dn_item.uom = item.uom
+            dn_item.rate = item.rate
         # Per-item delivery date comes from the Transport Order
         dn_item.delivery_date = to_doc.delivery_date
         if item.batch:
             dn_item.use_serial_batch_fields = 1
             dn_item.batch_no = item.batch
-        # Keep the link to the Sales Order Item where available so delivered qty is tracked
-        so_item = so_items.get(item.sales_order_item)
-        if so_item:
-            dn_item.against_sales_order = so_item.parent
-            dn_item.so_detail = so_item.name
-            dn_item.warehouse = so_item.warehouse
-            dn_item.cost_center = so_item.cost_center
-            dn_item.project = so_item.project
-            dn_item.weight_per_unit = so_item.weight_per_unit
-            dn_item.weight_uom = so_item.weight_uom
-            # If possible, use the SO Item's rate as the TO's rate may be a purchase price
-            dn_item.rate = so_item.rate
-            # Preserve the description and the tax treatment agreed in the Sales Order,
-            # rather than letting get_item_details re-derive them from the Item master.
-            dn_item.description = so_item.description
-            dn_item.item_tax_template = so_item.item_tax_template
-            dn_item.item_tax_rate = so_item.item_tax_rate
 
     # Flesh out the manually added items (conversion factor, accounts, descriptions, ...)
     # and recompute totals now that the items are in place.
     dn.delivery_date = to_doc.delivery_date
+    # Remember the pricing taken over from the Sales Order: set_missing_values may
+    # overwrite the rate of rows with a batch (get_item_details re-prices by batch).
+    pricing = {d.idx: {f: d.get(f) for f in PRICING_FIELDS} for d in dn.items if d.so_detail}
     dn.run_method("set_missing_values")
+    for d in dn.items:
+        if d.idx in pricing:
+            d.update(pricing[d.idx])
     dn.run_method("calculate_taxes_and_totals")
     make_packing_list(dn)
 
